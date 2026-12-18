@@ -1,0 +1,6 @@
+version: v2.16.0
+name: uxgoffin
+destination: ./bin
+plugins:
+  - module: github.com/upfluence/action-golangci-lint/uxgoffin
+    path: ./uxgoffin
