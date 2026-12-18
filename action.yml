@@ -9,21 +9,59 @@ inputs:
   go-version:
     description: 'go version'
     required: false
-    default: '1.25.x'
+    default: '1.27.x'
+  uxgoffin-version:
+    description: 'uxgoffin release tag, or latest (falls back to building from .custom-gcl.yml when the download fails)'
+    required: false
+    default: 'latest'
 runs:
   using: 'composite'
   steps:
-    - name: golanci-lint
-      uses: reviewdog/action-golangci-lint@v2
+    - name: Setup go
+      uses: actions/setup-go@v6
       with:
-        golangci_lint_version: 'v2.15.0'
-        github_token: ${{ inputs.github_token }}
-        golangci_lint_flags: "-c ${{ github.action_path }}/.golangci.yml --new --path-mode=abs"
-        cache: false 
-        reporter: github-pr-review
-        fail_level: 'any'
-        go_version: ${{ inputs.go-version }}
-        filter_mode: added
+        go-version: ${{ inputs.go-version }}
+        cache: false
+    - name: Setup reviewdog
+      uses: reviewdog/action-setup@v1
+      with:
+        reviewdog_version: latest
+    - name: Install uxgoffin
+      shell: bash
+      env:
+        UXGOFFIN_VERSION: ${{ inputs.uxgoffin-version }}
+      run: |
+        mkdir -p "${{ runner.temp }}/uxgoffin-bin"
+        os=$(uname -s | tr '[:upper:]' '[:lower:]')
+        arch=$(uname -m)
+        case "$arch" in
+          x86_64) arch=amd64 ;;
+          aarch64|arm64) arch=arm64 ;;
+        esac
+
+        releases="https://github.com/upfluence/action-golangci-lint/releases"
+        if [ "$UXGOFFIN_VERSION" = "latest" ]; then
+          url="${releases}/latest/download/uxgoffin-${os}-${arch}"
+        else
+          url="${releases}/download/${UXGOFFIN_VERSION}/uxgoffin-${os}-${arch}"
+        fi
+
+        if curl -fsSL "$url" \
+          -o "${{ runner.temp }}/uxgoffin-bin/golangci-lint"; then
+          chmod +x "${{ runner.temp }}/uxgoffin-bin/golangci-lint"
+        else
+          curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "${{ runner.temp }}/uxgoffin-bin" v2.16.0
+          (cd "${{ github.action_path }}" && "${{ runner.temp }}/uxgoffin-bin/golangci-lint" custom)
+          cp "${{ github.action_path }}/bin/uxgoffin" "${{ runner.temp }}/uxgoffin-bin/golangci-lint"
+        fi
+        echo "${{ runner.temp }}/uxgoffin-bin" >> "$GITHUB_PATH"
+    - name: Run golangci-lint with reviewdog
+      shell: bash
+      env:
+        REVIEWDOG_GITHUB_API_TOKEN: ${{ inputs.github_token }}
+      run: |
+        golangci-lint run -c "${{ github.action_path }}/.golangci.yml" --new --path-mode=abs --output.text.path=stdout --issues-exit-code=0 \
+          | reviewdog -f=golangci-lint -name="golangci-lint" -reporter=github-pr-review -filter-mode=added -fail-level=any
 
 branding:
   icon: 'check-circle'
