@@ -38,10 +38,15 @@ linters:
     - whitespace
     - wrapcheck
     - wsl_v5
+    - uxgoffin
   disable:
     - godot
     - gocyclo
   settings:
+    custom:
+      uxgoffin:
+        type: module
+        description: Upfluence Go style and whitespace rules
     goconst:
       ignore-tests: true
     depguard:
@@ -76,7 +81,7 @@ linters:
     cyclop:
       max-complexity: 15
     wsl_v5:
-      allow-first-in-block: true
+      allow-first-in-block: false
       allow-whole-block: false
       branch-max-lines: 2
       disable:
@@ -131,8 +136,15 @@ issues:
   fix: false
 formatters:
   enable:
+    - gci
     - gofmt
     - goimports
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule
   exclusions:
     generated: lax
     paths:
